@@ -1682,6 +1682,7 @@
           <li>名前の並べ替えは、「ふりがな」を入れた人はその読みで、入れていない人は名前の文字の順になります。漢字の名前をあいうえお順に並べたいときは、人物の編集画面で「ふりがな」を入れてください。</li>
           <li>分類は自由に入力できます。「自分,家族」のようにカンマで区切ると、それぞれの分類として扱われます。</li>
           <li>「+ 新規追加」で人物を足せます。保存しないで図だけ見たいときは、入力したあとに「保存せず、今だけ図を見る」を押します。</li>
+          <li>入力中にエンターを押すと、次の欄へ進みます(日本語を変換しているときは、確定してからもう一度)。順番は、名前→ふりがな→生年月日→出生時刻→出生地→分類→「保存して図を見る」です。メモの欄では、エンターは改行になります。</li>
         </ul>
 
         <h3>人物を削除する</h3>
@@ -2085,16 +2086,16 @@
     </div>
     <div class="screen-pad">
       <span class="field-label">名前</span>
-      <input type="text" id="pe-name" class="pe-input" placeholder="例: 山田太郎">
+      <input type="text" id="pe-name" class="pe-input" enterkeyhint="next" placeholder="例: 山田太郎">
 
       <span class="field-label" style="margin-top:18px;">ふりがな(任意)</span>
-      <input type="text" id="pe-reading" class="pe-input" placeholder="例: やまだたろう">
+      <input type="text" id="pe-reading" class="pe-input" enterkeyhint="next" placeholder="例: やまだたろう">
 
       <span class="field-label" style="margin-top:18px;">生年月日</span>
       <div class="pe-row">
-        <input type="number" id="pe-year" class="pe-input" placeholder="年" style="flex:1.4;">
-        <input type="number" id="pe-month" class="pe-input" placeholder="月" min="1" max="12">
-        <input type="number" id="pe-day" class="pe-input" placeholder="日" min="1" max="31">
+        <input type="number" id="pe-year" class="pe-input" enterkeyhint="next" placeholder="年" style="flex:1.4;">
+        <input type="number" id="pe-month" class="pe-input" enterkeyhint="next" placeholder="月" min="1" max="12">
+        <input type="number" id="pe-day" class="pe-input" enterkeyhint="next" placeholder="日" min="1" max="31">
       </div>
 
       <div class="toggle-row" style="margin-top:14px;">
@@ -2104,10 +2105,10 @@
       <p class="scrub-note" style="margin-top:6px;">不明な場合、正午(12:00)で近似計算します(偉人など向け)。</p>
 
       <div id="pe-time-block">
-        <span class="field-label" style="margin-top:14px;">出生時刻</span>
+        <span class="field-label" style="margin-top:14px;">出生時刻(24時間表記。午後3時は15時)</span>
         <div class="pe-row">
-          <input type="number" id="pe-hour" class="pe-input" placeholder="時" min="0" max="23">
-          <input type="number" id="pe-minute" class="pe-input" placeholder="分" min="0" max="59">
+          <input type="number" id="pe-hour" class="pe-input" enterkeyhint="next" placeholder="時(0〜23)" min="0" max="23">
+          <input type="number" id="pe-minute" class="pe-input" enterkeyhint="next" placeholder="分(0〜59)" min="0" max="59">
         </div>
       </div>
 
@@ -2130,12 +2131,12 @@
       <input type="text" id="pe-tz" class="pe-input" placeholder="例: Asia/Tokyo">
 
       <span class="field-label" style="margin-top:18px;">分類</span>
-      <input type="text" id="pe-category" class="pe-input" placeholder="自由入力(例: 家族, 偉人, 芸能人)">
+      <input type="text" id="pe-category" class="pe-input" enterkeyhint="next" placeholder="自由入力(例: 家族, 偉人, 芸能人)">
 
       <span class="field-label" style="margin-top:18px;">メモ</span>
       <textarea id="pe-notes" class="pe-input pe-textarea" placeholder="自由に記入"></textarea>
 
-      <button class="add-btn" style="width:100%; justify-content:center; margin-top:26px; padding:14px; font-size:0.88rem;" onclick="savePersonEdit(true)">保存して図を見る</button>
+      <button class="add-btn" style="width:100%; justify-content:center; margin-top:26px; padding:14px; font-size:0.88rem;" id="pe-save-btn" onclick="savePersonEdit(true)">保存して図を見る</button>
       <button class="add-btn" style="width:100%; justify-content:center; margin-top:10px; padding:14px; font-size:0.88rem; background:var(--bg-sunken); color:var(--ink);" onclick="savePersonEdit(false)">保存せず、今だけ図を見る</button>
       <button id="pe-delete-btn" style="width:100%; justify-content:center; margin-top:20px; padding:10px; font-size:0.82rem; color:#c0392b; background:none; border:none; cursor:pointer; display:none;" onclick="deletePersonEdit()">この人物を削除</button>
     </div>
@@ -2719,19 +2720,54 @@
   // 出生データの入力も、打ち終わったら次の欄へ自動で移る(2026-10-05、
   // 経過図の日時と同じ規則。出生時刻が不明のときは、使えない欄を飛ばす)。
   const PE_AUTO_ORDER = [['pe-year', 'year'], ['pe-month', 'month'], ['pe-day', 'day'], ['pe-hour', 'hour'], ['pe-minute', 'minute']];
+  function focusNextPeField(i, rest = '') {
+    for (let j = i + 1; j < PE_AUTO_ORDER.length; j++) {
+      const next = document.getElementById(PE_AUTO_ORDER[j][0]);
+      if (next.disabled) continue;
+      next.focus(); next.select();
+      if (rest) { next.value = rest; next.dispatchEvent(new Event('input', { bubbles: true })); }
+      return;
+    }
+  }
   PE_AUTO_ORDER.forEach(([id, unit], i) => {
-    document.getElementById(id).addEventListener('input', () => {
-      const cur = document.getElementById(id);
+    const cur = document.getElementById(id);
+    onTyped(cur, () => {
       const rest = splitOverflow(unit, cur);
-      if (!shouldAutoAdvance(unit, cur.value)) return;
-      for (let j = i + 1; j < PE_AUTO_ORDER.length; j++) {
-        const next = document.getElementById(PE_AUTO_ORDER[j][0]);
-        if (next.disabled) continue;
-        next.focus(); next.select();
-        if (rest) { next.value = rest; next.dispatchEvent(new Event('input', { bubbles: true })); }
-        return;
-      }
+      if (outOfRange(unit, cur.value)) { cur.value = ''; showPeToast(RANGE_MESSAGES[unit]); return; }
+      if (shouldAutoAdvance(unit, cur.value)) focusNextPeField(i, rest);
     });
+  });
+  // エンターで次の欄へ(2026-12-26、新規登録・編集の入力しやすさの見直し)。
+  // 名前→ふりがな→年→月→日→時→分→出生地→分類→「保存して図を見る」。
+  // 緯度経度・タイムゾーンは出生地を選ぶと入るので飛ばし、メモは改行にエンターを使う。
+  // 月・日・時・分は、空のままでは動かない(自動で移った直後のエンターで、1つ飛ばさないため)。
+  function peEnterTarget(id) {
+    const el = (x) => document.getElementById(x);
+    const timeFirst = el('pe-hour').disabled ? 'pe-pref' : 'pe-hour';
+    const placeDone = el('pe-pref').value !== '' || el('pe-lat').value !== '';
+    return {
+      'pe-name': 'pe-reading', 'pe-reading': 'pe-year', 'pe-year': 'pe-month', 'pe-month': 'pe-day',
+      'pe-day': timeFirst, 'pe-hour': 'pe-minute', 'pe-minute': 'pe-pref',
+      'pe-pref': placeDone ? 'pe-category' : 'pe-country', 'pe-country': 'pe-city', 'pe-city': 'pe-category',
+      'pe-place': 'pe-category', 'pe-lat': 'pe-lon', 'pe-lon': 'pe-tz', 'pe-tz': 'pe-category',
+      'pe-category': 'pe-save-btn',
+    }[id];
+  }
+  const PE_NEEDS_VALUE = ['pe-month', 'pe-day', 'pe-hour', 'pe-minute'];
+  document.getElementById('view-person-edit').addEventListener('keydown', (e) => {
+    const cur = e.target;
+    if (!peEnterTarget(cur.id)) return;
+    if (e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+    const composing = e.isComposing || e.keyCode === 229;
+    // 名前などの日本語入力中のエンターは、変換の確定だけ(もう一度押すと次へ)。
+    if (composing && cur.type !== 'number') return;
+    if (!composing) e.preventDefault();
+    setTimeout(() => {
+      if (document.activeElement !== cur || (PE_NEEDS_VALUE.includes(cur.id) && cur.value === '')) return;
+      const next = document.getElementById(peEnterTarget(cur.id));
+      next.focus();
+      if (next.select) next.select();
+    }, composing ? 30 : 0);
   });
   // 緯度経度からタイムゾーンを自動判定(app.jsの`tz-lookup`ライブラリと同じ
   // 仕組み -- Pyodide側のtimezonefinderはh3のWASM非対応でスタブ止まりの
@@ -2787,6 +2823,7 @@
     timeUnknownSwitch.classList.toggle('on', !!(p && p.time_unknown));
     updatePersonEditTimeState();
     showView('person-edit');
+    if (isNew && matchMedia('(hover: hover) and (pointer: fine)').matches) document.getElementById('pe-name').focus();
   }
   function readPersonEditForm() {
     const name = document.getElementById('pe-name').value.trim();
@@ -2814,12 +2851,25 @@
       notes: document.getElementById('pe-notes').value,
     };
   }
+  // 貼り付けや手直しで残った、ありえない日時を保存の前に止める。
+  function personDateTimeError(form) {
+    const [y, m, d] = form.birthDate.split('-').map(Number);
+    if (y < 1850 || y > 2149) return '生年は1850〜2149で入力してください';
+    if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(y, m, 0)).getUTCDate()) return 'その日付はありません。月と日を確かめてください';
+    if (form.birthTime) {
+      const [h, min] = form.birthTime.split(':').map(Number);
+      if (h < 0 || h > 23 || min < 0 || min > 59) return '時は0〜23、分は0〜59で入力してください';
+    }
+    return '';
+  }
   async function savePersonEdit(persist) {
     const form = readPersonEditForm();
     if (!form) {
       showPeToast('名前・生年月日・緯度経度・タイムゾーンは必須です');
       return;
     }
+    const dateError = personDateTimeError(form);
+    if (dateError) { showPeToast(dateError); return; }
     try {
       await ensureEngineReady();
     } catch (err) {
@@ -3475,6 +3525,20 @@
     if (digits.length >= rule.len) return true;
     return rule.max !== undefined && digits.length === 1 && Number(digits) * 10 > rule.max;
   }
+  // 範囲の外の数字(時の99など)は受け付けない(2026-12-26)。月・日の「0」は、
+  // 2桁目を打つ前かもしれないので、2桁になってから判定する。年は保存のときに確かめる。
+  const RANGE_MESSAGES = {
+    month: '月は1〜12で入力してください', day: '日は1〜31で入力してください',
+    hour: '時は0〜23(24時間表記)で入力してください', minute: '分は0〜59で入力してください',
+    second: '秒は0〜59で入力してください',
+  };
+  function outOfRange(unit, text) {
+    const rule = AUTO_ADVANCE_RULES[unit];
+    const digits = String(text).replace(/[^0-9]/g, '');
+    if (!rule || rule.max === undefined || !digits) return false;
+    const min = unit === 'month' || unit === 'day' ? 1 : 0;
+    return Number(digits) > rule.max || (digits.length >= rule.len && Number(digits) < min);
+  }
   // 打った数字が決まった桁数を超えていたとき(貼り付けなど、「0945」を一度に入れた
   // とき)は、この欄には桁数ぶんだけ残し、あまりを次の欄へ回す。
   function splitOverflow(unit, input) {
@@ -3483,6 +3547,13 @@
     if (!rule || digits.length <= rule.len) return '';
     input.value = digits.slice(0, rule.len);
     return digits.slice(rule.len);
+  }
+  // 日本語入力で変換している途中(全角の数字など)に次の欄へ移ると、打っている
+  // 途中の数字が分かれて次の欄に入ってしまうため、確定するまで何もしない
+  // (2026-12-26、生年月日の西暦が月・日に分かれるとの報告)。
+  function onTyped(input, handler) {
+    input.addEventListener('input', (e) => { if (!e.isComposing) handler(); });
+    input.addEventListener('compositionend', () => setTimeout(handler, 0));
   }
   // 確定すると日時の表示が作り直されて、フォーカスが外れてしまうため、
   // 「作り直したあと、この単位の欄にフォーカスを戻す」印を残しておく。
@@ -3542,8 +3613,14 @@
         setScrubUnit(unit);
         input.select();
       });
-      input.addEventListener('input', () => {
+      onTyped(input, () => {
         const rest = splitOverflow(unit, input);
+        if (outOfRange(unit, input.value)) {
+          input.value = timeSegText(unit, timeSegValue(unit, zonedDateFor(transitTime, transitTzName)));
+          input.select();
+          showPeToast(RANGE_MESSAGES[unit]);
+          return;
+        }
         if (!shouldAutoAdvance(unit, input.value)) return;
         moveTimeSegFocus(unit, +1, input);
         const next = document.activeElement;
